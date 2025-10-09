@@ -51,7 +51,7 @@ import logging
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import shapely
 
@@ -109,6 +109,7 @@ def find_region(
             land, or otherwise not associated with a province, `None` will be
             returned.
         """
+        
         list_passed = True
         if isinstance(latitude, float):
             list_passed = False
@@ -118,11 +119,15 @@ def find_region(
             assert not list_passed
             longitude = [longitude]
 
+        # After conversion, both latitude and longitude are guaranteed to be lists
+        latitude_list = cast(list[float], latitude)
+        longitude_list = cast(list[float], longitude)
+
         regions = _find_region_tree(
-            latitude, longitude, provinces, provinces_tree, polygons_fids
+            latitude_list, longitude_list, provinces, provinces_tree, polygons_fids
         )
 
-        if len(latitude) == 1 and not list_passed:
+        if len(latitude_list) == 1 and not list_passed:
             regions = regions[0]
 
         return regions
@@ -199,11 +204,9 @@ def parse_longhurst_xml() -> dict[str, dict[str, Any]]:
         If input file is formatted incorrectly.
     """
     provinces = {}
-    root = ET.fromstring(
-        importlib.resources.read_text(
-            "latlon_to_region", "longhurst_definition/longhurst.xml"
-        )
-    )
+    files = importlib.resources.files("latlon_to_region")
+    xml_path = files / "longhurst_definition" / "longhurst.xml"
+    root = ET.fromstring(xml_path.read_text(encoding="utf-8"))
 
     for node in root.iter("{geo.vliz.be/MarineRegions}longhurst"):
         fid = node.get("fid")
